@@ -1,0 +1,19 @@
+listen_addr: "8000"
+strategy: "RoundRobin"  # round_robin, least_connections, weighted_round_robin, ip_hash
+metrics_port: "9090"
+
+backends:
+  - url: "backend1:9000"
+    weight: 3
+    enabled: true
+  - url: "backend2:9000"
+    weight: 2
+    enabled: true
+  - url: "backend3:9000"
+    weight: 1
+    enabled: true
+
+health_check:
+  interval: "10s"
+  timeout: "1s"
+  retries: 3
