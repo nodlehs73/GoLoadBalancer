@@ -43,19 +43,18 @@ func (rr *RoundRobinBackend) SetHealthByIndex(index int, health bool) {
 }
 
 func NewRoundRobinBackend(backends []backendConfig.BackendConfig) *RoundRobinBackend {
-	numBackends := len(backends)
-
-	var newHealth []atomic.Bool
 	var newBackends []backendConfig.BackendConfig
 
-	for i := 0; i < numBackends; i++ {
-		if backends[i].Enabled {
-			var healthy atomic.Bool
-			healthy.Store(true)
-
-			newHealth = append(newHealth, healthy)
-			newBackends = append(newBackends, backends[i])
+	for _, backend := range backends {
+		if backend.Enabled {
+			newBackends = append(newBackends, backend)
 		}
+	}
+
+	newHealth := make([]atomic.Bool, len(newBackends))
+
+	for i := range newHealth {
+		newHealth[i].Store(true)
 	}
 
 	var rr RoundRobinBackend

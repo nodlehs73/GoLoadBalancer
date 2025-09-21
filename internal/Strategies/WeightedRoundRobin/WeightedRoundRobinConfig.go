@@ -38,24 +38,23 @@ func (wrr *WeightedRoundRobinConfig) GetUrl(index int) string {
 	return wrr.backends[index].Url
 }
 
-func (wrr *WeightedRoundRobinConfig) GetBackendsLenth() int {
+func (wrr *WeightedRoundRobinConfig) GetBackendsLength() int {
 	return len(wrr.backends)
 }
 
 func NewWeightedRoundRobinConfig(backends []backendConfig.BackendConfig) *WeightedRoundRobinConfig {
-	numBackends := len(backends)
-
-	var newHealth []atomic.Bool
 	var newBackends []backendConfig.BackendConfig
 
-	for i := 0; i < numBackends; i++ {
-		if backends[i].Enabled {
-			var healthy atomic.Bool
-			healthy.Store(true)
-
-			newHealth = append(newHealth, healthy)
-			newBackends = append(newBackends, backends[i])
+	for _, backend := range backends {
+		if backend.Enabled {
+			newBackends = append(newBackends, backend)
 		}
+	}
+
+	newHealth := make([]atomic.Bool, len(newBackends))
+
+	for i := range newHealth {
+		newHealth[i].Store(true)
 	}
 
 	var WeightedRoundRobin WeightedRoundRobinConfig

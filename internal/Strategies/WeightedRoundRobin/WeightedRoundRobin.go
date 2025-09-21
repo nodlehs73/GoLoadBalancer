@@ -30,13 +30,20 @@ func NewWeightedRoundRobinStrategy(backends []backendConfig.BackendConfig) *Weig
 	var weights []int
 	var currentWeight []int
 
-	for _, backend := range backends {
-		weights = append(weights, backend.Weight)
+	for _, backend := range *newWeightedRoundRobin.backends.GetBackends() {
+		weight := backend.Weight
+
+		if weight < 1 {
+			weight = 1
+		}
+
+		weights = append(weights, weight)
 		currentWeight = append(currentWeight, 0)
 	}
 
 	newWeightedRoundRobin.weights = weights
 	newWeightedRoundRobin.currentWeight = currentWeight
+	newWeightedRoundRobin.currentIndex = -1
 
 	return &newWeightedRoundRobin
 }
@@ -65,8 +72,9 @@ func (wrr *WeightedRoundRobin) checkReset() {
 	freeServer := false
 
 	for i := 0; i < len(wrr.weights); i++ {
-		if wrr.weights[i] > wrr.currentWeight[i] {
+		if wrr.backends.GetHealth(i) && wrr.weights[i] > wrr.currentWeight[i] {
 			freeServer = true
+			break
 		}
 	}
 
@@ -82,6 +90,7 @@ func (wrr *WeightedRoundRobin) RunNextConnection(connection net.Conn) {
 
 	if err != nil {
 		fmt.Printf("Failed to get next url: %v\n", err)
+		Connection.RejectConnection(connection)
 
 		return
 	}

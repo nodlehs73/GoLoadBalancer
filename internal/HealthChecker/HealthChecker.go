@@ -3,42 +3,58 @@ package HealthChecker
 import (
 	"GoLoadBalancer/internal/LoadBalancerConfig"
 	"GoLoadBalancer/internal/Strategies/Interfaces"
+	"GoLoadBalancer/internal/backendConfig"
+	"GoLoadBalancer/internal/metrics"
 	"net"
+	"sync/atomic"
 	"time"
 )
 
 func RunHealthChecker(config *LoadBalancerConfig.LoadBalancerConfig, strategy Interfaces.Strategy) {
 	healthConfig := config.HealthCheck
 
-	timeTicker := time.NewTicker(healthConfig.Interval)
-	defer timeTicker.Stop()
-
 	strategyData := strategy.GetBackendConfig()
-	healths := strategyData.GetHealths()
-	backends := strategyData.GetBackends()
+	healths := *strategyData.GetHealths()
+	backends := *strategyData.GetBackends()
 
 	retries := healthConfig.Retries
 	timeout := healthConfig.Timeout
 
+	checkAll(backends, healths, retries, timeout)
+
+	timeTicker := time.NewTicker(healthConfig.Interval)
+	defer timeTicker.Stop()
+
 	for range timeTicker.C {
-		for index, backend := range *backends {
-			url := backend.Url
+		checkAll(backends, healths, retries, timeout)
+	}
+}
 
-			madeConnection := false
-			for retryIndex := 0; retryIndex < retries; retryIndex++ {
-				_, err := net.DialTimeout("tcp", url, timeout)
+func checkAll(backends []backendConfig.BackendConfig, healths []atomic.Bool, retries int, timeout time.Duration) {
+	for index, backend := range backends {
+		healthy := isReachable(backend.Url, retries, timeout)
+		healths[index].Store(healthy)
 
-				if err == nil {
-					madeConnection = true
-					break
-				}
-			}
+		healthValue := 0.0
 
-			if !madeConnection {
-				(*healths)[index].Store(false)
-			} else {
-				(*healths)[index].Store(true)
-			}
+		if healthy {
+			healthValue = 1
+		}
+
+		metrics.BackendHealth.WithLabelValues(backend.Url).Set(healthValue)
+	}
+}
+
+func isReachable(url string, retries int, timeout time.Duration) bool {
+	for retryIndex := 0; retryIndex < retries; retryIndex++ {
+		connection, err := net.DialTimeout("tcp", url, timeout)
+
+		if err == nil {
+			connection.Close()
+
+			return true
 		}
 	}
+
+	return false
 }

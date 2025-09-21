@@ -24,12 +24,12 @@ func NewLeastConnectionsStrategy(backends []backendConfig.BackendConfig) *LeastC
 	var leastConnections LeastConnections
 
 	leastConnections.backends = *NewLeastConnectionsConfig(backends)
-	leastConnections.connections = make([]int, len(backends))
+	leastConnections.connections = make([]int, leastConnections.backends.GetBackendsLength())
 
 	return &leastConnections
 }
 
-func (ll *LeastConnections) GetNextUrl() (string, int) {
+func (ll *LeastConnections) AcquireNextUrl() (string, int) {
 	ll.mutex.Lock()
 	defer ll.mutex.Unlock()
 
@@ -37,7 +37,7 @@ func (ll *LeastConnections) GetNextUrl() (string, int) {
 
 	minIndex := -1
 	found := false
-	var minConnections int = math.MaxInt64
+	minConnections := math.MaxInt
 
 	for i := 0; i < numBackends; i++ {
 		numConnections := ll.connections[i]
@@ -50,6 +50,8 @@ func (ll *LeastConnections) GetNextUrl() (string, int) {
 	}
 
 	if found {
+		ll.connections[minIndex]++
+
 		return ll.backends.GetUrl(minIndex), minIndex
 	}
 
@@ -64,14 +66,15 @@ func (ll *LeastConnections) ModifyConnectionsByDelta(index int, delta int) {
 }
 
 func (ll *LeastConnections) RunNextConnection(connection net.Conn) {
-	url, urlIndex := ll.GetNextUrl()
+	url, urlIndex := ll.AcquireNextUrl()
 
 	if urlIndex == -1 {
 		fmt.Println("Did not find a healthy url")
+		Connection.RejectConnection(connection)
 		return
 	}
 
-	ll.ModifyConnectionsByDelta(urlIndex, 1)
+	defer ll.ModifyConnectionsByDelta(urlIndex, -1)
+
 	Connection.HandleConnection(connection, url)
-	ll.ModifyConnectionsByDelta(urlIndex, -1)
 }

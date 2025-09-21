@@ -21,16 +21,17 @@ func (lc *LeastConnectionsConfig) GetHealths() *[]atomic.Bool {
 func NewLeastConnectionsConfig(backends []backendConfig.BackendConfig) *LeastConnectionsConfig {
 	var newLeastConnectionsConfig LeastConnectionsConfig
 
-	var newHealth []atomic.Bool
 	var newBackends []backendConfig.BackendConfig
 	for _, backend := range backends {
 		if backend.Enabled {
 			newBackends = append(newBackends, backend)
-
-			var healthy atomic.Bool
-			healthy.Store(true)
-			newHealth = append(newHealth, healthy)
 		}
+	}
+
+	newHealth := make([]atomic.Bool, len(newBackends))
+
+	for i := range newHealth {
+		newHealth[i].Store(true)
 	}
 
 	newLeastConnectionsConfig.SetBackends(newBackends)

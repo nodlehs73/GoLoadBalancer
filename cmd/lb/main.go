@@ -4,6 +4,7 @@ import (
 	"GoLoadBalancer/internal/HealthChecker"
 	"GoLoadBalancer/internal/LoadBalancerConfig"
 	"GoLoadBalancer/internal/metrics"
+	"errors"
 	"net"
 	"time"
 )
@@ -21,8 +22,8 @@ func main() {
 	}
 
 	go HealthChecker.RunHealthChecker(config, strategy)
-	go metrics.StartMetricsServer(":9090")
-	ln, err := net.Listen("tcp", ":8000")
+	go metrics.StartMetricsServer(config.MetricsPort)
+	ln, err := net.Listen("tcp", config.ListenAddr)
 
 	if err != nil {
 		panic(err)
@@ -30,15 +31,33 @@ func main() {
 
 	defer ln.Close()
 
+	var retryDelay time.Duration
+
 	for {
 		conn, err := ln.Accept()
 
 		if err != nil {
 			metrics.ConnectionsTotal.WithLabelValues("error").Inc()
+
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+
+			if retryDelay == 0 {
+				retryDelay = 5 * time.Millisecond
+			} else {
+				retryDelay *= 2
+			}
+
+			if retryDelay > time.Second {
+				retryDelay = time.Second
+			}
+
+			time.Sleep(retryDelay)
 			continue
 		}
 
-		metrics.ConnectionsTotal.WithLabelValues("success").Inc()
+		retryDelay = 0
 		metrics.ActiveConnections.Inc()
 
 		go func() {

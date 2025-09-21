@@ -24,6 +24,7 @@ func NewRoundRobinStrategy(backends []backendConfig.BackendConfig) *RoundRobinSt
 	var newRoundRobinStrategy RoundRobinStrategy
 
 	newRoundRobinStrategy.backends = *NewRoundRobinBackend(backends)
+	newRoundRobinStrategy.currentBackendIndex = -1
 
 	return &newRoundRobinStrategy
 }
@@ -33,13 +34,11 @@ func (rr *RoundRobinStrategy) GetNextUrl() (string, error) {
 	defer rr.mutex.Unlock()
 
 	backendsLength := rr.backends.GetBackendsLength()
-	fmt.Println(backendsLength)
 
 	for offset := 1; offset <= backendsLength; offset++ {
 		newBackendIndex := (rr.currentBackendIndex + offset) % backendsLength
 
 		if rr.backends.GetHealth(newBackendIndex) == true {
-			fmt.Println(newBackendIndex)
 			rr.currentBackendIndex = newBackendIndex
 
 			return rr.backends.GetUrl(newBackendIndex), nil
@@ -51,10 +50,10 @@ func (rr *RoundRobinStrategy) GetNextUrl() (string, error) {
 
 func (rr *RoundRobinStrategy) RunNextConnection(connection net.Conn) {
 	url, err := rr.GetNextUrl()
-	fmt.Println(url)
 
 	if err != nil {
 		fmt.Printf("Error getting next connection: %v\n", err)
+		Connection.RejectConnection(connection)
 
 		return
 	}

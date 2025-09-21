@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   loadbalancer:
     image: golang:1.25-alpine

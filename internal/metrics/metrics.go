@@ -41,6 +41,14 @@ var (
 		},
 		[]string{"backend_url"},
 	)
+
+	BackendHealth = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "lb_backend_health",
+			Help: "Backend health status (1 = healthy, 0 = unhealthy).",
+		},
+		[]string{"backend_url"},
+	)
 )
 
 func StartMetricsServer(addr string) {
